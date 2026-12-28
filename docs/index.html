@@ -5,86 +5,554 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hardware Knowledge Graph — Live Portfolio Scan</title>
 <style>
-  :root { --bg:#050b16; --panel:#0c172a; --line:#1e3050; --ink:#e2e8f0; --mut:#94a3b8; --ac:#38bdf8; --ok:#4ade80; --bad:#f87171; --warn:#fbbf24; }
+  :root {
+    --bg:#040a14; --panel:#0b1526; --panel2:#0f1d35; --line:#1d3150;
+    --ink:#e6eef8; --mut:#8fa3be; --ac:#38bdf8; --ok:#4ade80; --bad:#f87171; --warn:#fbbf24;
+  }
   * { box-sizing:border-box; }
-  body { margin:0; background:radial-gradient(circle at 80% 10%,#0d2542,transparent 40%),var(--bg); color:var(--ink); font:14px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
-  main { max-width:1260px; margin:0 auto; padding:26px 20px 60px; }
-  h1 { margin:0 0 6px; font-size:clamp(24px,4vw,38px); }
-  .sub { color:var(--mut); margin:0 0 18px; }
-  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin:16px 0; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
-  .card b { display:block; font-size:24px; color:var(--ac); }
+  body {
+    margin:0;
+    background:radial-gradient(circle at 82% 8%,rgba(14,165,233,.16),transparent 36%),
+               radial-gradient(circle at 12% 24%,rgba(167,139,250,.10),transparent 34%),
+               var(--bg);
+    color:var(--ink);
+    font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  main { max-width:1360px; margin:0 auto; padding:22px 20px 64px; }
+  header { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+  h1 { margin:0 0 4px; font-size:clamp(22px,3.2vw,34px); letter-spacing:-.02em; }
+  .sub { color:var(--mut); margin:0; font-size:13.5px; }
+  .sub strong { color:#f1f5f9; }
+  .repo-link {
+    color:#7dd3fc; text-decoration:none; font:600 12.5px ui-monospace,Consolas,monospace;
+    padding:7px 12px; border:1px solid #1e3a5f; border-radius:8px; background:rgba(14,165,233,.1);
+    white-space:nowrap;
+  }
+  .repo-link:hover { background:rgba(14,165,233,.2); }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:9px; margin:12px 0 14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 13px; }
+  .card b { display:block; font-size:22px; color:var(--ac); font-variant-numeric:tabular-nums; line-height:1.15; }
   .card.bad b { color:var(--bad); }
   .card.ok b { color:var(--ok); }
-  .card span { font-size:11px; color:var(--mut); text-transform:uppercase; letter-spacing:.08em; }
-  .grid { display:grid; grid-template-columns:1.2fr 1fr; gap:14px; align-items:start; }
-  @media(max-width:900px) { .grid { grid-template-columns:1fr; } }
-  canvas { width:100%; height:auto; aspect-ratio:640/540; display:block; background:#071122; border:1px solid var(--line); border-radius:12px; }
-  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
-  th,td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; font-size:13px; }
-  th { color:var(--mut); font-size:11px; text-transform:uppercase; background:#0a1324; }
-  input { width:100%; padding:9px 12px; margin-bottom:10px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--ink); }
-  .tag { display:inline-block; padding:1px 7px; border-radius:5px; font-size:11px; border:1px solid var(--line); }
+  .card span { font-size:10.5px; color:var(--mut); text-transform:uppercase; letter-spacing:.08em; }
+  .stage {
+    position:relative; background:linear-gradient(180deg,#061020 0%,#040b17 100%);
+    border:1px solid var(--line); border-radius:14px; overflow:hidden; margin-bottom:16px;
+    box-shadow:0 20px 44px -22px rgba(0,0,0,.75);
+  }
+  .toolbar {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;
+    padding:10px 12px; background:rgba(11,21,38,.92); border-bottom:1px solid var(--line);
+  }
+  .pills { display:flex; flex-wrap:wrap; gap:6px; }
+  .pill {
+    display:inline-flex; align-items:center; gap:6px; cursor:pointer;
+    padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:600;
+    border:1px solid var(--line); background:#081223; color:#cbd5e1; transition:.15s;
+  }
+  .pill:hover { border-color:#38bdf8; color:#fff; }
+  .pill.active { background:#0f2a47; border-color:#38bdf8; color:#7dd3fc; }
+  .dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+  .tools-right { display:flex; align-items:center; gap:8px; flex:1 1 260px; max-width:440px; justify-content:flex-end; }
+  .tools-right input {
+    flex:1; min-width:160px; padding:6px 11px; border-radius:8px;
+    border:1px solid var(--line); background:#060f1e; color:var(--ink); font-size:13px;
+  }
+  .tools-right button {
+    padding:6px 10px; border-radius:8px; border:1px solid var(--line); background:#0d1a30;
+    color:#cbd5e1; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap;
+  }
+  .tools-right button:hover { border-color:#38bdf8; color:#fff; }
+  .canvas-wrap { position:relative; width:100%; height:clamp(420px,62vh,580px); }
+  canvas { width:100%; height:100%; display:block; cursor:grab; touch-action:none; }
+  canvas:active { cursor:grabbing; }
+  .hud-hint {
+    position:absolute; left:12px; bottom:10px; pointer-events:none;
+    padding:4px 10px; border-radius:7px; background:rgba(4,10,20,.78); border:1px solid var(--line);
+    color:var(--mut); font:11px ui-monospace,Consolas,monospace;
+  }
+  .inspector {
+    position:absolute; right:12px; top:12px; width:272px; max-height:calc(100% - 24px); overflow-y:auto;
+    background:rgba(9,18,33,.92); backdrop-filter:blur(10px);
+    border:1px solid #264166; border-radius:11px; padding:12px 14px; font-size:12.5px;
+    box-shadow:0 12px 30px rgba(0,0,0,.55); display:none;
+  }
+  .inspector.show { display:block; }
+  .inspector h3 { margin:0 0 4px; font-size:13.5px; color:#f8fafc; word-break:break-word; }
+  .inspector .meta { color:var(--mut); font:11px ui-monospace,Consolas,monospace; margin-bottom:8px; word-break:break-all; }
+  .inspector ul { margin:6px 0 0; padding:0; list-style:none; display:grid; gap:4px; }
+  .inspector li { padding:4px 7px; border-radius:6px; background:#0d1a30; border:1px solid #1b2f4d; cursor:pointer; font-size:11.5px; color:#cbd5e1; }
+  .inspector li:hover { border-color:#38bdf8; color:#fff; }
+  .inspector .close { float:right; background:none; border:0; color:var(--mut); cursor:pointer; font-size:15px; line-height:1; }
+  .tip {
+    position:absolute; pointer-events:none; display:none; z-index:4;
+    padding:5px 9px; border-radius:7px; background:#0f172a; border:1px solid #38bdf8;
+    color:#f8fafc; font-size:11.5px; white-space:nowrap; box-shadow:0 6px 18px rgba(0,0,0,.5);
+  }
+  .table-wrap { background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .table-head { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; border-bottom:1px solid var(--line); background:#091223; }
+  .table-head span { font-size:12px; color:var(--mut); font-family:ui-monospace,Consolas,monospace; }
+  table { width:100%; border-collapse:collapse; }
+  th,td { padding:8px 12px; border-bottom:1px solid #14243d; text-align:left; font-size:13px; }
+  th { color:var(--mut); font-size:11px; text-transform:uppercase; letter-spacing:.05em; background:#0a1527; }
+  tbody tr { cursor:pointer; }
+  tbody tr:hover { background:#11223d; }
+  tbody tr.selected { background:#123055; }
+  .tag { display:inline-flex; align-items:center; gap:5px; padding:1px 8px; border-radius:999px; font-size:11px; border:1px solid var(--line); background:#071122; }
 </style>
 </head>
 <body><main>
-  <h1>Hardware Knowledge Graph — Live Portfolio Scan</h1>
-  <p class="sub">Cross-domain embedded hardware index (Firmware GPIOs · FluidNC YAML · Structs · CAN IDs · BOM · CAD params) · Authored by <strong>Muhammad Zeeshan</strong></p>
-  <div class="stats" id="stats"></div>
-  <div class="grid">
-    <div><canvas id="cv" width="640" height="540"></canvas></div>
+  <header>
     <div>
-      <input id="q" type="search" placeholder="Search GPIO, struct, symbol, file, or part…">
-      <table><thead><tr><th>Kind</th><th>Label</th><th>File / Details</th></tr></thead><tbody id="rows"></tbody></table>
+      <h1>Hardware Knowledge Graph — Live Portfolio Scan</h1>
+      <p class="sub">Interactive cross-domain force graph (Firmware GPIOs · FluidNC YAML · Structs · CAN IDs · BOM · CAD params) · <strong>Muhammad Zeeshan</strong></p>
     </div>
-  </div>
+    <a class="repo-link" href="https://github.com/m-zeeshanbaitussalam/Hardware-Knowledge-Graph-MCP">GitHub · hwkg MCP →</a>
+  </header>
+
+  <div class="stats" id="stats"></div>
+
+  <section class="stage">
+    <div class="toolbar">
+      <div class="pills" id="filters"></div>
+      <div class="tools-right">
+        <input id="q" type="search" placeholder="Search GPIO, struct, symbol, part, or file…">
+        <button id="fitBtn" type="button">Reset View</button>
+      </div>
+    </div>
+    <div class="canvas-wrap" id="wrap">
+      <canvas id="cv"></canvas>
+      <div class="tip" id="tip"></div>
+      <aside class="inspector" id="insp">
+        <button class="close" id="inspClose" title="Close">×</button>
+        <h3 id="inspTitle"></h3>
+        <div class="meta" id="inspMeta"></div>
+        <div style="font-size:11px;color:#8fa3be;text-transform:uppercase;letter-spacing:.07em;">Connected Nodes (<span id="inspCount">0</span>)</div>
+        <ul id="inspList"></ul>
+      </aside>
+      <div class="hud-hint" id="hudHint">Drag nodes · Scroll zoom · Drag background to pan · Click node to inspect</div>
+    </div>
+  </section>
+
+  <section class="table-wrap">
+    <div class="table-head">
+      <strong>Indexed Hardware Entities</strong>
+      <span id="tblMeta">0 / 0 shown</span>
+    </div>
+    <table>
+      <thead><tr><th>Kind</th><th>Label</th><th>File / Details</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
 </main>
 <script>window.__HWKG__ = {"stats": {"nodes": 267, "edges": 290, "pins": 41, "parts": 80, "params": 48, "structs": 48, "conflicts": 0}, "nodes": [{"id": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "kind": "firmware", "label": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"id": "gpio:12", "kind": "gpio", "label": "GPIO 12"}, {"id": "gpio:13", "kind": "gpio", "label": "GPIO 13"}, {"id": "gpio:11", "kind": "gpio", "label": "GPIO 11"}, {"id": "gpio:10", "kind": "gpio", "label": "GPIO 10"}, {"id": "gpio:9", "kind": "gpio", "label": "GPIO 9"}, {"id": "gpio:21", "kind": "gpio", "label": "GPIO 21"}, {"id": "gpio:47", "kind": "gpio", "label": "GPIO 47"}, {"id": "gpio:4", "kind": "gpio", "label": "GPIO 4"}, {"id": "gpio:5", "kind": "gpio", "label": "GPIO 5"}, {"id": "gpio:6", "kind": "gpio", "label": "GPIO 6"}, {"id": "gpio:7", "kind": "gpio", "label": "GPIO 7"}, {"id": "gpio:1", "kind": "gpio", "label": "GPIO 1"}, {"id": "gpio:2", "kind": "gpio", "label": "GPIO 2"}, {"id": "gpio:42", "kind": "gpio", "label": "GPIO 42"}, {"id": "gpio:41", "kind": "gpio", "label": "GPIO 41"}, {"id": "gpio:40", "kind": "gpio", "label": "GPIO 40"}, {"id": "gpio:39", "kind": "gpio", "label": "GPIO 39"}, {"id": "gpio:38", "kind": "gpio", "label": "GPIO 38"}, {"id": "gpio:17", "kind": "gpio", "label": "GPIO 17"}, {"id": "gpio:18", "kind": "gpio", "label": "GPIO 18"}, {"id": "struct:ControlPacket", "kind": "struct", "label": "ControlPacket"}, {"id": "struct:TelemetryPacket", "kind": "struct", "label": "TelemetryPacket"}, {"id": "lib:LoRa.h", "kind": "library", "label": "LoRa.h"}, {"id": "lib:RF24.h", "kind": "library", "label": "RF24.h"}, {"id": "lib:SPI.h", "kind": "library", "label": "SPI.h"}, {"id": "lib:U8g2lib.h", "kind": "library", "label": "U8g2lib.h"}, {"id": "lib:Wire.h", "kind": "library", "label": "Wire.h"}, {"id": "lib:nRF24L01.h", "kind": "library", "label": "nRF24L01.h"}, {"id": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "kind": "firmware", "label": "Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino"}, {"id": "gpio:350", "kind": "gpio", "label": "GPIO 350"}, {"id": "gpio:8", "kind": "gpio", "label": "GPIO 8"}, {"id": "lib:Adafruit_MPU6050.h", "kind": "library", "label": "Adafruit_MPU6050.h"}, {"id": "lib:Adafruit_Sensor.h", "kind": "library", "label": "Adafruit_Sensor.h"}, {"id": "lib:BLE2902.h", "kind": "library", "label": "BLE2902.h"}, {"id": "lib:BLEDevice.h", "kind": "library", "label": "BLEDevice.h"}, {"id": "lib:BLEServer.h", "kind": "library", "label": "BLEServer.h"}, {"id": "lib:BLEUtils.h", "kind": "library", "label": "BLEUtils.h"}, {"id": "lib:DFRobotDFPlayerMini.h", "kind": "library", "label": "DFRobotDFPlayerMini.h"}, {"id": "lib:HardwareSerial.h", "kind": "library", "label": "HardwareSerial.h"}, {"id": "file:Mini-CNC-FluidNC-Config/config/config.yaml", "kind": "config", "label": "Mini-CNC-FluidNC-Config/config/config.yaml"}, {"id": "gpio:15", "kind": "gpio", "label": "GPIO 15"}, {"id": "gpio:16", "kind": "gpio", "label": "GPIO 16"}, {"id": "gpio:48", "kind": "gpio", "label": "GPIO 48"}, {"id": "file:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py", "kind": "cad", "label": "Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py"}, {"id": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:R_CORNER", "kind": "param", "label": "R_CORNER=13.73"}, {"id": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:Z_FACE", "kind": "param", "label": "Z_FACE=5.0"}, {"id": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:Z_TOP", "kind": "param", "label": "Z_TOP=29.6"}, {"id": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:HEX_AF", "kind": "param", "label": "HEX_AF=5.0"}, {"id": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:GROOVE", "kind": "param", "label": "GROOVE=0.8"}, {"id": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:DEPTH", "kind": "param", "label": "DEPTH=0.6"}, {"id": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:SMOOTH_BAND", "kind": "param", "label": "SMOOTH_BAND=3.0"}, {"id": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:TEXTURE_LID_FACE", "kind": "param", "label": "TEXTURE_LID_FACE=True"}, {"id": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:LID_T", "kind": "param", "label": "LID_T=4.0"}, {"id": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:TAB_H", "kind": "param", "label": "TAB_H=3.0"}, {"id": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:TAB_W", "kind": "param", "label": "TAB_W=1.2"}, {"id": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:CLEAR", "kind": "param", "label": "CLEAR=0.15"}, {"id": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:BUMP", "kind": "param", "label": "BUMP=0.25"}, {"id": "file:Parametric-CAD-Scripts/cadquery/usb_keychain_case.py", "kind": "cad", "label": "Parametric-CAD-Scripts/cadquery/usb_keychain_case.py"}, {"id": "param:Parametric-CAD-Scripts/cadquery/usb_keychain_case.py:BASE_DEPTH", "kind": "param", "label": "BASE_DEPTH=10.0"}, {"id": "file:Parametric-CAD-Scripts/fusion360/sheet_metal_banana_leaf.py", "kind": "cad", "label": "Parametric-CAD-Scripts/fusion360/sheet_metal_banana_leaf.py"}, {"id": "file:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad", "kind": "cad", "label": "Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad"}, {"id": "param:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad:t", "kind": "param", "label": "t=1.6"}, {"id": "param:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad:IW", "kind": "param", "label": "IW=35.8"}, {"id": "param:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad:tf", "kind": "param", "label": "tf=2.0"}, {"id": "param:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad:lap", "kind": "param", "label": "lap=2.0"}, {"id": "param:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad:half", "kind": "param", "label": "half=0.75"}, {"id": "file:PROTEAN-8-Robotics/cell-firmware/core/arm_controller.hpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/cell-firmware/core/arm_controller.hpp"}, {"id": "struct:ControllerOptions", "kind": "struct", "label": "ControllerOptions"}, {"id": "struct:Point", "kind": "struct", "label": "Point"}, {"id": "lib:array", "kind": "library", "label": "array"}, {"id": "lib:config.hpp", "kind": "library", "label": "config.hpp"}, {"id": "lib:cstddef", "kind": "library", "label": "cstddef"}, {"id": "lib:cstdint", "kind": "library", "label": "cstdint"}, {"id": "lib:drives.hpp", "kind": "library", "label": "drives.hpp"}, {"id": "lib:protocol.hpp", "kind": "library", "label": "protocol.hpp"}, {"id": "file:PROTEAN-8-Robotics/cell-firmware/core/config.hpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/cell-firmware/core/config.hpp"}, {"id": "struct:JointConfig", "kind": "struct", "label": "JointConfig"}, {"id": "file:PROTEAN-8-Robotics/cell-firmware/core/protocol.hpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/cell-firmware/core/protocol.hpp"}, {"id": "struct:Frame", "kind": "struct", "label": "Frame"}, {"id": "file:PROTEAN-8-Robotics/cell-firmware/tests/test_cell.cpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/cell-firmware/tests/test_cell.cpp"}, {"id": "struct:Bench", "kind": "struct", "label": "Bench"}, {"id": "lib:../../sim/sim_host.hpp", "kind": "library", "label": "../../sim/sim_host.hpp"}, {"id": "lib:../../sim/workcell.hpp", "kind": "library", "label": "../../sim/workcell.hpp"}, {"id": "lib:cmath", "kind": "library", "label": "cmath"}, {"id": "lib:cstdio", "kind": "library", "label": "cstdio"}, {"id": "lib:vector", "kind": "library", "label": "vector"}, {"id": "file:PROTEAN-8-Robotics/common/joint_can.hpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/common/joint_can.hpp"}, {"id": "struct:Cmd", "kind": "struct", "label": "Cmd"}, {"id": "struct:Status", "kind": "struct", "label": "Status"}, {"id": "struct:Telem", "kind": "struct", "label": "Telem"}, {"id": "lib:cstring", "kind": "library", "label": "cstring"}, {"id": "file:PROTEAN-8-Robotics/hardware-tests/encoder_angle_display_v2/Encoder_Angle_Display_v2.ino", "kind": "firmware", "label": "PROTEAN-8-Robotics/hardware-tests/encoder_angle_display_v2/Encoder_Angle_Display_v2.ino"}, {"id": "struct:Button", "kind": "struct", "label": "Button"}, {"id": "file:PROTEAN-8-Robotics/joint-firmware/core/biss.hpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/joint-firmware/core/biss.hpp"}, {"id": "struct:BissResult", "kind": "struct", "label": "BissResult"}, {"id": "file:PROTEAN-8-Robotics/joint-firmware/core/drv8353.hpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/joint-firmware/core/drv8353.hpp"}, {"id": "struct:Settings", "kind": "struct", "label": "Settings"}, {"id": "file:PROTEAN-8-Robotics/joint-firmware/core/foc_math.hpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/joint-firmware/core/foc_math.hpp"}, {"id": "struct:Abc", "kind": "struct", "label": "Abc"}, {"id": "struct:AlphaBeta", "kind": "struct", "label": "AlphaBeta"}, {"id": "struct:AnglePll", "kind": "struct", "label": "AnglePll"}, {"id": "struct:Dq", "kind": "struct", "label": "Dq"}, {"id": "struct:Pi", "kind": "struct", "label": "Pi"}, {"id": "file:PROTEAN-8-Robotics/joint-firmware/core/joint_drive.hpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/joint-firmware/core/joint_drive.hpp"}, {"id": "struct:AdcFrame", "kind": "struct", "label": "AdcFrame"}, {"id": "struct:PwmCmd", "kind": "struct", "label": "PwmCmd"}, {"id": "lib:../../common/joint_can.hpp", "kind": "library", "label": "../../common/joint_can.hpp"}, {"id": "lib:foc_math.hpp", "kind": "library", "label": "foc_math.hpp"}, {"id": "lib:params.hpp", "kind": "library", "label": "params.hpp"}, {"id": "file:PROTEAN-8-Robotics/joint-firmware/core/params.cpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/joint-firmware/core/params.cpp"}, {"id": "struct:AxisData", "kind": "struct", "label": "AxisData"}, {"id": "struct:FamilyData", "kind": "struct", "label": "FamilyData"}, {"id": "file:PROTEAN-8-Robotics/joint-firmware/core/params.hpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/joint-firmware/core/params.hpp"}, {"id": "struct:Params", "kind": "struct", "label": "Params"}, {"id": "struct:StoredParams", "kind": "struct", "label": "StoredParams"}, {"id": "file:PROTEAN-8-Robotics/sim/joint_plant.hpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/sim/joint_plant.hpp"}, {"id": "struct:Bus", "kind": "struct", "label": "Bus"}, {"id": "struct:PlantConfig", "kind": "struct", "label": "PlantConfig"}, {"id": "lib:../joint-firmware/core/joint_drive.hpp", "kind": "library", "label": "../joint-firmware/core/joint_drive.hpp"}, {"id": "lib:functional", "kind": "library", "label": "functional"}, {"id": "lib:random", "kind": "library", "label": "random"}, {"id": "file:PROTEAN-8-Robotics/sim/joint_rig.hpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/sim/joint_rig.hpp"}, {"id": "struct:JointRig", "kind": "struct", "label": "JointRig"}, {"id": "lib:joint_plant.hpp", "kind": "library", "label": "joint_plant.hpp"}, {"id": "file:PROTEAN-8-Robotics/sim/sim_host.hpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/sim/sim_host.hpp"}, {"id": "struct:Program", "kind": "struct", "label": "Program"}, {"id": "lib:../cell-firmware/core/arm_controller.hpp", "kind": "library", "label": "../cell-firmware/core/arm_controller.hpp"}, {"id": "lib:../cell-firmware/core/protocol.hpp", "kind": "library", "label": "../cell-firmware/core/protocol.hpp"}, {"id": "lib:string", "kind": "library", "label": "string"}, {"id": "file:PROTEAN-8-Robotics/sim/workcell.hpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/sim/workcell.hpp"}, {"id": "lib:../cell-firmware/core/joint_can_drives.hpp", "kind": "library", "label": "../cell-firmware/core/joint_can_drives.hpp"}, {"id": "lib:deque", "kind": "library", "label": "deque"}, {"id": "lib:memory", "kind": "library", "label": "memory"}, {"id": "lib:workcell_model.hpp", "kind": "library", "label": "workcell_model.hpp"}, {"id": "file:PROTEAN-8-Robotics/sim/workcell_model.hpp", "kind": "firmware", "label": "PROTEAN-8-Robotics/sim/workcell_model.hpp"}, {"id": "struct:Axis", "kind": "struct", "label": "Axis"}, {"id": "struct:Body", "kind": "struct", "label": "Body"}, {"id": "struct:V3", "kind": "struct", "label": "V3"}, {"id": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "kind": "firmware", "label": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"id": "struct:ADC_HandleTypeDef", "kind": "struct", "label": "ADC_HandleTypeDef"}, {"id": "struct:ADC_TypeDef", "kind": "struct", "label": "ADC_TypeDef"}, {"id": "struct:FDCAN_FilterTypeDef", "kind": "struct", "label": "FDCAN_FilterTypeDef"}, {"id": "struct:FDCAN_HandleTypeDef", "kind": "struct", "label": "FDCAN_HandleTypeDef"}, {"id": "struct:FDCAN_RxHeaderTypeDef", "kind": "struct", "label": "FDCAN_RxHeaderTypeDef"}, {"id": "struct:FDCAN_TxHeaderTypeDef", "kind": "struct", "label": "FDCAN_TxHeaderTypeDef"}, {"id": "struct:FLASH_EraseInitTypeDef", "kind": "struct", "label": "FLASH_EraseInitTypeDef"}, {"id": "struct:FLASH_TypeDef", "kind": "struct", "label": "FLASH_TypeDef"}, {"id": "struct:GPIO_TypeDef", "kind": "struct", "label": "GPIO_TypeDef"}, {"id": "struct:IWDG_HandleTypeDef", "kind": "struct", "label": "IWDG_HandleTypeDef"}, {"id": "struct:SPI_HandleTypeDef", "kind": "struct", "label": "SPI_HandleTypeDef"}, {"id": "struct:TIM_Base_InitTypeDef", "kind": "struct", "label": "TIM_Base_InitTypeDef"}, {"id": "struct:TIM_HandleTypeDef", "kind": "struct", "label": "TIM_HandleTypeDef"}, {"id": "struct:TIM_TypeDef", "kind": "struct", "label": "TIM_TypeDef"}, {"id": "struct:UART_HandleTypeDef", "kind": "struct", "label": "UART_HandleTypeDef"}, {"id": "struct:USART_TypeDef", "kind": "struct", "label": "USART_TypeDef"}, {"id": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "bom", "label": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"id": "part:B01_Fixed_hub_and_heel_stops:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "B01_Fixed_hub_and_heel_stops", "footprint": ""}, {"id": "part:B02_Lower_slide_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "B02_Lower_slide_guide", "footprint": ""}, {"id": "part:B03_Upper_slide_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "B03_Upper_slide_guide", "footprint": ""}, {"id": "part:B04_Permanent_slide_key:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "B04_Permanent_slide_key", "footprint": ""}, {"id": "part:K01_Release_leaf:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "K01_Release_leaf", "footprint": ""}, {"id": "part:K06_Captive_return_clip:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "K06_Captive_return_clip", "footprint": ""}, {"id": "part:K02_Positive_index_pin:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "K02_Positive_index_pin", "footprint": ""}, {"id": "part:K03_Pin_guard:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "K03_Pin_guard", "footprint": ""}, {"id": "part:K04_Factory_M2_pull_head:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "K04_Factory_M2_pull_head", "footprint": ""}, {"id": "part:K05_Factory_M1_6_leaf_screw:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "K05_Factory_M1_6_leaf_screw", "footprint": ""}, {"id": "part:L1A_Root_lug:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1A_Root_lug", "footprint": ""}, {"id": "part:L1B_Outer_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1B_Outer_leg", "footprint": ""}, {"id": "part:L1C_Root_cross_pin:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1C_Root_cross_pin", "footprint": ""}, {"id": "part:L1D_Permanent_pivot:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1D_Permanent_pivot", "footprint": ""}, {"id": "part:L1W_minus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1W_minus", "footprint": ""}, {"id": "part:L1V_minus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1V_minus", "footprint": ""}, {"id": "part:L1W_plus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1W_plus", "footprint": ""}, {"id": "part:L1V_plus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1V_plus", "footprint": ""}, {"id": "part:L1E_Middle_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1E_Middle_leg", "footprint": ""}, {"id": "part:L1F_Inner_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1F_Inner_leg", "footprint": ""}, {"id": "part:L1G_Swaged_shoe:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1G_Swaged_shoe", "footprint": ""}, {"id": "part:L1H_Sole_pad:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1H_Sole_pad", "footprint": ""}, {"id": "part:L1J0L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1J0L_guide", "footprint": ""}, {"id": "part:L1J0U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1J0U_guide", "footprint": ""}, {"id": "part:L1Q0C_Split_collet:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1Q0C_Split_collet", "footprint": ""}, {"id": "part:L1Q0N_Captive_clamp_nut:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1Q0N_Captive_clamp_nut", "footprint": ""}, {"id": "part:L1J1L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1J1L_guide", "footprint": ""}, {"id": "part:L1J1U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1J1U_guide", "footprint": ""}, {"id": "part:L1Q1C_Split_collet:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1Q1C_Split_collet", "footprint": ""}, {"id": "part:L1Q1N_Captive_clamp_nut:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1Q1N_Captive_clamp_nut", "footprint": ""}, {"id": "part:L1I_Inner_retract_stop:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L1I_Inner_retract_stop", "footprint": ""}, {"id": "part:L2A_Root_lug:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2A_Root_lug", "footprint": ""}, {"id": "part:L2B_Outer_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2B_Outer_leg", "footprint": ""}, {"id": "part:L2C_Root_cross_pin:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2C_Root_cross_pin", "footprint": ""}, {"id": "part:L2D_Permanent_pivot:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2D_Permanent_pivot", "footprint": ""}, {"id": "part:L2W_minus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2W_minus", "footprint": ""}, {"id": "part:L2V_minus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2V_minus", "footprint": ""}, {"id": "part:L2W_plus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2W_plus", "footprint": ""}, {"id": "part:L2V_plus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2V_plus", "footprint": ""}, {"id": "part:L2E_Middle_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2E_Middle_leg", "footprint": ""}, {"id": "part:L2F_Inner_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2F_Inner_leg", "footprint": ""}, {"id": "part:L2G_Swaged_shoe:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2G_Swaged_shoe", "footprint": ""}, {"id": "part:L2H_Sole_pad:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2H_Sole_pad", "footprint": ""}, {"id": "part:L2J0L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2J0L_guide", "footprint": ""}, {"id": "part:L2J0U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2J0U_guide", "footprint": ""}, {"id": "part:L2Q0C_Split_collet:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2Q0C_Split_collet", "footprint": ""}, {"id": "part:L2Q0N_Captive_clamp_nut:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2Q0N_Captive_clamp_nut", "footprint": ""}, {"id": "part:L2J1L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2J1L_guide", "footprint": ""}, {"id": "part:L2J1U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2J1U_guide", "footprint": ""}, {"id": "part:L2Q1C_Split_collet:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2Q1C_Split_collet", "footprint": ""}, {"id": "part:L2Q1N_Captive_clamp_nut:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2Q1N_Captive_clamp_nut", "footprint": ""}, {"id": "part:L2I_Inner_retract_stop:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L2I_Inner_retract_stop", "footprint": ""}, {"id": "part:L3A_Root_lug:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3A_Root_lug", "footprint": ""}, {"id": "part:L3B_Outer_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3B_Outer_leg", "footprint": ""}, {"id": "part:L3C_Root_cross_pin:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3C_Root_cross_pin", "footprint": ""}, {"id": "part:L3D_Permanent_pivot:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3D_Permanent_pivot", "footprint": ""}, {"id": "part:L3W_minus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3W_minus", "footprint": ""}, {"id": "part:L3V_minus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3V_minus", "footprint": ""}, {"id": "part:L3W_plus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3W_plus", "footprint": ""}, {"id": "part:L3V_plus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3V_plus", "footprint": ""}, {"id": "part:L3E_Middle_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3E_Middle_leg", "footprint": ""}, {"id": "part:L3F_Inner_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3F_Inner_leg", "footprint": ""}, {"id": "part:L3G_Swaged_shoe:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3G_Swaged_shoe", "footprint": ""}, {"id": "part:L3H_Sole_pad:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3H_Sole_pad", "footprint": ""}, {"id": "part:L3J0L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3J0L_guide", "footprint": ""}, {"id": "part:L3J0U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3J0U_guide", "footprint": ""}, {"id": "part:L3Q0C_Split_collet:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3Q0C_Split_collet", "footprint": ""}, {"id": "part:L3Q0N_Captive_clamp_nut:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3Q0N_Captive_clamp_nut", "footprint": ""}, {"id": "part:L3J1L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3J1L_guide", "footprint": ""}, {"id": "part:L3J1U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3J1U_guide", "footprint": ""}, {"id": "part:L3Q1C_Split_collet:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3Q1C_Split_collet", "footprint": ""}, {"id": "part:L3Q1N_Captive_clamp_nut:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3Q1N_Captive_clamp_nut", "footprint": ""}, {"id": "part:L3I_Inner_retract_stop:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "L3I_Inner_retract_stop", "footprint": ""}, {"id": "part:T01_Weighted_handle:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "T01_Weighted_handle", "footprint": ""}, {"id": "part:M1L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "M1L_guide", "footprint": ""}, {"id": "part:M1U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "M1U_guide", "footprint": ""}, {"id": "part:M1R_Internal_drag:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "M1R_Internal_drag", "footprint": ""}, {"id": "part:T02_Stainless_stage:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "T02_Stainless_stage", "footprint": ""}, {"id": "part:M2L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "M2L_guide", "footprint": ""}, {"id": "part:M2U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "kind": "part", "label": "M2U_guide", "footprint": ""}, {"id": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "kind": "cad", "label": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:G", "kind": "param", "label": "G=9.80665"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:SS", "kind": "param", "label": "SS=7.9"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:PH", "kind": "param", "label": "PH=7.8"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:AL", "kind": "param", "label": "AL=2.7"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:WHA", "kind": "param", "label": "WHA=17.5"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:PA", "kind": "param", "label": "PA=1.02"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:POM", "kind": "param", "label": "POM=1.41"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:EL", "kind": "param", "label": "EL=1.15"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:BRASS", "kind": "param", "label": "BRASS=8.5"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:ROOT_R", "kind": "param", "label": "ROOT_R=12.8"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:LEG_L", "kind": "param", "label": "LEG_L=100.0"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:MID_L", "kind": "param", "label": "MID_L=96.0"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:TIP_L", "kind": "param", "label": "TIP_L=90.0"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:LEG_OVERLAP", "kind": "param", "label": "LEG_OVERLAP=20.0"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:LEG_OD", "kind": "param", "label": "LEG_OD=5.5"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:LEG_ID", "kind": "param", "label": "LEG_ID=4.3"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:MID_OD", "kind": "param", "label": "MID_OD=3.8"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:MID_ID", "kind": "param", "label": "MID_ID=3.0"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:TIP_OD", "kind": "param", "label": "TIP_OD=2.4"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:MID_STOW", "kind": "param", "label": "MID_STOW=15.0"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:TIP_STOW", "kind": "param", "label": "TIP_STOW=21.0"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:FOOT_R", "kind": "param", "label": "FOOT_R=4.0"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:RELEASE", "kind": "param", "label": "RELEASE=2.05"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:HARD_RELEASE", "kind": "param", "label": "HARD_RELEASE=2.15"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:OVERLAP", "kind": "param", "label": "OVERLAP=19.9"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:CAP_H", "kind": "param", "label": "CAP_H=5.0"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:TARGET_H", "kind": "param", "label": "TARGET_H=610.0"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:UNLOADED_H", "kind": "param", "label": "UNLOADED_H=612.0"}, {"id": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:WALL", "kind": "param", "label": "WALL=0.5"}], "edges": [{"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:12", "relation": "DEFINES:PIN_SCK"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:13", "relation": "DEFINES:PIN_MISO"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:11", "relation": "DEFINES:PIN_MOSI"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:10", "relation": "DEFINES:NRF_CE"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:9", "relation": "DEFINES:NRF_CSN"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:21", "relation": "DEFINES:LORA_RST"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:47", "relation": "DEFINES:LORA_DIO0"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:4", "relation": "DEFINES:PIN_THR"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:5", "relation": "DEFINES:PIN_YAW"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:6", "relation": "DEFINES:PIN_PIT"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:7", "relation": "DEFINES:PIN_ROL"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:1", "relation": "DEFINES:PIN_SW_ARM"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:2", "relation": "DEFINES:PIN_BTN_MODE"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:42", "relation": "DEFINES:PIN_SW6_UP"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:41", "relation": "DEFINES:PIN_SW6_DN"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:40", "relation": "DEFINES:PIN_SW7_UP"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:39", "relation": "DEFINES:PIN_SW7_DN"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:38", "relation": "DEFINES:PIN_SW8"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:17", "relation": "DEFINES:OLED_SDA"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "gpio:18", "relation": "DEFINES:OLED_SCL"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "struct:ControlPacket", "relation": "DECLARES"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "struct:TelemetryPacket", "relation": "DECLARES"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "lib:LoRa.h", "relation": "INCLUDES"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "lib:RF24.h", "relation": "INCLUDES"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "lib:SPI.h", "relation": "INCLUDES"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "lib:U8g2lib.h", "relation": "INCLUDES"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "lib:Wire.h", "relation": "INCLUDES"}, {"source": "file:ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino", "target": "lib:nRF24L01.h", "relation": "INCLUDES"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "gpio:350", "relation": "DEFINES:AUDIO_COOLDOWN"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "gpio:10", "relation": "DEFINES:MOTOR_PIN"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "gpio:4", "relation": "DEFINES:FLEX1"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "gpio:5", "relation": "DEFINES:FLEX2"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "gpio:1", "relation": "DEFINES:FLEX3"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "gpio:2", "relation": "DEFINES:FLEX4"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "gpio:8", "relation": "DEFINES:FLEX5"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "lib:Adafruit_MPU6050.h", "relation": "INCLUDES"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "lib:Adafruit_Sensor.h", "relation": "INCLUDES"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "lib:BLE2902.h", "relation": "INCLUDES"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "lib:BLEDevice.h", "relation": "INCLUDES"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "lib:BLEServer.h", "relation": "INCLUDES"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "lib:BLEUtils.h", "relation": "INCLUDES"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "lib:DFRobotDFPlayerMini.h", "relation": "INCLUDES"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "lib:HardwareSerial.h", "relation": "INCLUDES"}, {"source": "file:Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino", "target": "lib:Wire.h", "relation": "INCLUDES"}, {"source": "file:Mini-CNC-FluidNC-Config/config/config.yaml", "target": "gpio:15", "relation": "MAPS:limit_neg_pin"}, {"source": "file:Mini-CNC-FluidNC-Config/config/config.yaml", "target": "gpio:42", "relation": "MAPS:step_pin"}, {"source": "file:Mini-CNC-FluidNC-Config/config/config.yaml", "target": "gpio:41", "relation": "MAPS:direction_pin"}, {"source": "file:Mini-CNC-FluidNC-Config/config/config.yaml", "target": "gpio:16", "relation": "MAPS:limit_pos_pin"}, {"source": "file:Mini-CNC-FluidNC-Config/config/config.yaml", "target": "gpio:40", "relation": "MAPS:step_pin"}, {"source": "file:Mini-CNC-FluidNC-Config/config/config.yaml", "target": "gpio:39", "relation": "MAPS:direction_pin"}, {"source": "file:Mini-CNC-FluidNC-Config/config/config.yaml", "target": "gpio:17", "relation": "MAPS:limit_pos_pin"}, {"source": "file:Mini-CNC-FluidNC-Config/config/config.yaml", "target": "gpio:38", "relation": "MAPS:step_pin"}, {"source": "file:Mini-CNC-FluidNC-Config/config/config.yaml", "target": "gpio:48", "relation": "MAPS:direction_pin"}, {"source": "file:Mini-CNC-FluidNC-Config/config/config.yaml", "target": "gpio:10", "relation": "MAPS:cs_pin"}, {"source": "file:Mini-CNC-FluidNC-Config/config/config.yaml", "target": "gpio:13", "relation": "MAPS:miso_pin"}, {"source": "file:Mini-CNC-FluidNC-Config/config/config.yaml", "target": "gpio:11", "relation": "MAPS:mosi_pin"}, {"source": "file:Mini-CNC-FluidNC-Config/config/config.yaml", "target": "gpio:12", "relation": "MAPS:sck_pin"}, {"source": "file:Mini-CNC-FluidNC-Config/config/config.yaml", "target": "gpio:18", "relation": "MAPS:pin"}, {"source": "file:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py", "target": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:R_CORNER", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py", "target": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:Z_FACE", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py", "target": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:Z_TOP", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py", "target": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:HEX_AF", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py", "target": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:GROOVE", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py", "target": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:DEPTH", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py", "target": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:SMOOTH_BAND", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py", "target": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:TEXTURE_LID_FACE", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py", "target": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:LID_T", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py", "target": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:TAB_H", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py", "target": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:TAB_W", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py", "target": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:CLEAR", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py", "target": "param:Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py:BUMP", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/cadquery/usb_keychain_case.py", "target": "param:Parametric-CAD-Scripts/cadquery/usb_keychain_case.py:BASE_DEPTH", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad", "target": "param:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad:t", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad", "target": "param:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad:IW", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad", "target": "param:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad:tf", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad", "target": "param:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad:lap", "relation": "HAS_PARAM"}, {"source": "file:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad", "target": "param:Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad:half", "relation": "HAS_PARAM"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/core/arm_controller.hpp", "target": "struct:ControllerOptions", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/core/arm_controller.hpp", "target": "struct:Point", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/core/arm_controller.hpp", "target": "lib:array", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/core/arm_controller.hpp", "target": "lib:config.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/core/arm_controller.hpp", "target": "lib:cstddef", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/core/arm_controller.hpp", "target": "lib:cstdint", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/core/arm_controller.hpp", "target": "lib:drives.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/core/arm_controller.hpp", "target": "lib:protocol.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/core/config.hpp", "target": "struct:JointConfig", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/core/config.hpp", "target": "lib:array", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/core/config.hpp", "target": "lib:cstdint", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/core/protocol.hpp", "target": "struct:Frame", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/core/protocol.hpp", "target": "lib:cstddef", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/core/protocol.hpp", "target": "lib:cstdint", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/tests/test_cell.cpp", "target": "struct:Bench", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/tests/test_cell.cpp", "target": "lib:../../sim/sim_host.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/tests/test_cell.cpp", "target": "lib:../../sim/workcell.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/tests/test_cell.cpp", "target": "lib:cmath", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/tests/test_cell.cpp", "target": "lib:cstdio", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/cell-firmware/tests/test_cell.cpp", "target": "lib:vector", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/common/joint_can.hpp", "target": "struct:Cmd", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/common/joint_can.hpp", "target": "struct:Status", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/common/joint_can.hpp", "target": "struct:Telem", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/common/joint_can.hpp", "target": "lib:cstdint", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/common/joint_can.hpp", "target": "lib:cstring", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/hardware-tests/encoder_angle_display_v2/Encoder_Angle_Display_v2.ino", "target": "struct:Button", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/biss.hpp", "target": "struct:BissResult", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/biss.hpp", "target": "lib:cstddef", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/biss.hpp", "target": "lib:cstdint", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/drv8353.hpp", "target": "struct:Settings", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/drv8353.hpp", "target": "lib:array", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/drv8353.hpp", "target": "lib:cstdint", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/foc_math.hpp", "target": "struct:Abc", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/foc_math.hpp", "target": "struct:AlphaBeta", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/foc_math.hpp", "target": "struct:AnglePll", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/foc_math.hpp", "target": "struct:Dq", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/foc_math.hpp", "target": "struct:Pi", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/foc_math.hpp", "target": "lib:cmath", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/foc_math.hpp", "target": "lib:cstdint", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/joint_drive.hpp", "target": "struct:AdcFrame", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/joint_drive.hpp", "target": "struct:PwmCmd", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/joint_drive.hpp", "target": "lib:../../common/joint_can.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/joint_drive.hpp", "target": "lib:cstdint", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/joint_drive.hpp", "target": "lib:foc_math.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/joint_drive.hpp", "target": "lib:params.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/params.cpp", "target": "struct:AxisData", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/params.cpp", "target": "struct:FamilyData", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/params.cpp", "target": "lib:cmath", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/params.cpp", "target": "lib:cstring", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/params.cpp", "target": "lib:params.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/params.hpp", "target": "struct:Params", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/params.hpp", "target": "struct:StoredParams", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/params.hpp", "target": "lib:cstddef", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/joint-firmware/core/params.hpp", "target": "lib:cstdint", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/joint_plant.hpp", "target": "struct:Bus", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/sim/joint_plant.hpp", "target": "struct:PlantConfig", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/sim/joint_plant.hpp", "target": "lib:../joint-firmware/core/joint_drive.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/joint_plant.hpp", "target": "lib:cmath", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/joint_plant.hpp", "target": "lib:cstdint", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/joint_plant.hpp", "target": "lib:functional", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/joint_plant.hpp", "target": "lib:random", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/joint_rig.hpp", "target": "struct:JointRig", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/sim/joint_rig.hpp", "target": "lib:functional", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/joint_rig.hpp", "target": "lib:joint_plant.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/joint_rig.hpp", "target": "lib:vector", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/sim_host.hpp", "target": "struct:Program", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/sim/sim_host.hpp", "target": "lib:../cell-firmware/core/arm_controller.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/sim_host.hpp", "target": "lib:../cell-firmware/core/protocol.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/sim_host.hpp", "target": "lib:cmath", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/sim_host.hpp", "target": "lib:cstdio", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/sim_host.hpp", "target": "lib:string", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/sim_host.hpp", "target": "lib:vector", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/workcell.hpp", "target": "struct:Frame", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/sim/workcell.hpp", "target": "lib:../cell-firmware/core/arm_controller.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/workcell.hpp", "target": "lib:../cell-firmware/core/joint_can_drives.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/workcell.hpp", "target": "lib:array", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/workcell.hpp", "target": "lib:deque", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/workcell.hpp", "target": "lib:joint_plant.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/workcell.hpp", "target": "lib:memory", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/workcell.hpp", "target": "lib:vector", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/workcell.hpp", "target": "lib:workcell_model.hpp", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/workcell_model.hpp", "target": "struct:Axis", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/sim/workcell_model.hpp", "target": "struct:Body", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/sim/workcell_model.hpp", "target": "struct:V3", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/sim/workcell_model.hpp", "target": "lib:array", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/sim/workcell_model.hpp", "target": "lib:cmath", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:ADC_HandleTypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:ADC_TypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:FDCAN_FilterTypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:FDCAN_HandleTypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:FDCAN_RxHeaderTypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:FDCAN_TxHeaderTypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:FLASH_EraseInitTypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:FLASH_TypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:GPIO_TypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:IWDG_HandleTypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:SPI_HandleTypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:TIM_Base_InitTypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:TIM_HandleTypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:TIM_TypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:UART_HandleTypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "struct:USART_TypeDef", "relation": "DECLARES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "lib:cstddef", "relation": "INCLUDES"}, {"source": "file:PROTEAN-8-Robotics/tools/hal_stub/main.h", "target": "lib:cstdint", "relation": "INCLUDES"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:B01_Fixed_hub_and_heel_stops:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:B02_Lower_slide_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:B03_Upper_slide_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:B04_Permanent_slide_key:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:K01_Release_leaf:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:K06_Captive_return_clip:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:K02_Positive_index_pin:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:K03_Pin_guard:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:K04_Factory_M2_pull_head:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:K05_Factory_M1_6_leaf_screw:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1A_Root_lug:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1B_Outer_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1C_Root_cross_pin:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1D_Permanent_pivot:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1W_minus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1V_minus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1W_plus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1V_plus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1E_Middle_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1F_Inner_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1G_Swaged_shoe:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1H_Sole_pad:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1J0L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1J0U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1Q0C_Split_collet:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1Q0N_Captive_clamp_nut:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1J1L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1J1U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1Q1C_Split_collet:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1Q1N_Captive_clamp_nut:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L1I_Inner_retract_stop:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2A_Root_lug:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2B_Outer_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2C_Root_cross_pin:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2D_Permanent_pivot:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2W_minus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2V_minus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2W_plus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2V_plus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2E_Middle_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2F_Inner_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2G_Swaged_shoe:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2H_Sole_pad:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2J0L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2J0U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2Q0C_Split_collet:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2Q0N_Captive_clamp_nut:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2J1L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2J1U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2Q1C_Split_collet:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2Q1N_Captive_clamp_nut:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L2I_Inner_retract_stop:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3A_Root_lug:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3B_Outer_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3C_Root_cross_pin:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3D_Permanent_pivot:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3W_minus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3V_minus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3W_plus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3V_plus:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3E_Middle_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3F_Inner_leg:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3G_Swaged_shoe:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3H_Sole_pad:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3J0L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3J0U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3Q0C_Split_collet:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3Q0N_Captive_clamp_nut:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3J1L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3J1U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3Q1C_Split_collet:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3Q1N_Captive_clamp_nut:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:L3I_Inner_retract_stop:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:T01_Weighted_handle:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:M1L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:M1U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:M1R_Internal_drag:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:T02_Stainless_stage:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:M2L_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "target": "part:M2U_guide:QALAM-P7-A02-CAD/QALAM_P7_BOM.csv", "relation": "LISTS_PART"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:G", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:SS", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:PH", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:AL", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:WHA", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:PA", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:POM", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:EL", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:BRASS", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:ROOT_R", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:LEG_L", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:MID_L", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:TIP_L", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:LEG_OVERLAP", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:LEG_OD", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:LEG_ID", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:MID_OD", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:MID_ID", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:TIP_OD", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:MID_STOW", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:TIP_STOW", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:FOOT_R", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:RELEASE", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:HARD_RELEASE", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:OVERLAP", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:CAP_H", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:TARGET_H", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:UNLOADED_H", "relation": "HAS_PARAM"}, {"source": "file:QALAM-P7-A02-CAD/QALAM_P7_model.py", "target": "param:QALAM-P7-A02-CAD/QALAM_P7_model.py:WALL", "relation": "HAS_PARAM"}], "pins": [{"symbol": "PIN_SCK", "gpio": "12", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "PIN_MISO", "gpio": "13", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "PIN_MOSI", "gpio": "11", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "NRF_CE", "gpio": "10", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "NRF_CSN", "gpio": "9", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "LORA_RST", "gpio": "21", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "LORA_DIO0", "gpio": "47", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "PIN_THR", "gpio": "4", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "PIN_YAW", "gpio": "5", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "PIN_PIT", "gpio": "6", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "PIN_ROL", "gpio": "7", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "PIN_SW_ARM", "gpio": "1", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "PIN_BTN_MODE", "gpio": "2", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "PIN_SW6_UP", "gpio": "42", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "PIN_SW6_DN", "gpio": "41", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "PIN_SW7_UP", "gpio": "40", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "PIN_SW7_DN", "gpio": "39", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "PIN_SW8", "gpio": "38", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "OLED_SDA", "gpio": "17", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "OLED_SCL", "gpio": "18", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"symbol": "AUDIO_COOLDOWN", "gpio": "350", "source": "Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino"}, {"symbol": "MOTOR_PIN", "gpio": "10", "source": "Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino"}, {"symbol": "FLEX1", "gpio": "4", "source": "Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino"}, {"symbol": "FLEX2", "gpio": "5", "source": "Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino"}, {"symbol": "FLEX3", "gpio": "1", "source": "Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino"}, {"symbol": "FLEX4", "gpio": "2", "source": "Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino"}, {"symbol": "FLEX5", "gpio": "8", "source": "Assistive-Morse-Glove-ESP32/firmware/assistive_morse_glove.ino"}, {"symbol": "limit_neg_pin", "gpio": "15", "source": "Mini-CNC-FluidNC-Config/config/config.yaml"}, {"symbol": "step_pin", "gpio": "42", "source": "Mini-CNC-FluidNC-Config/config/config.yaml"}, {"symbol": "direction_pin", "gpio": "41", "source": "Mini-CNC-FluidNC-Config/config/config.yaml"}, {"symbol": "limit_pos_pin", "gpio": "16", "source": "Mini-CNC-FluidNC-Config/config/config.yaml"}, {"symbol": "step_pin", "gpio": "40", "source": "Mini-CNC-FluidNC-Config/config/config.yaml"}, {"symbol": "direction_pin", "gpio": "39", "source": "Mini-CNC-FluidNC-Config/config/config.yaml"}, {"symbol": "limit_pos_pin", "gpio": "17", "source": "Mini-CNC-FluidNC-Config/config/config.yaml"}, {"symbol": "step_pin", "gpio": "38", "source": "Mini-CNC-FluidNC-Config/config/config.yaml"}, {"symbol": "direction_pin", "gpio": "48", "source": "Mini-CNC-FluidNC-Config/config/config.yaml"}, {"symbol": "cs_pin", "gpio": "10", "source": "Mini-CNC-FluidNC-Config/config/config.yaml"}, {"symbol": "miso_pin", "gpio": "13", "source": "Mini-CNC-FluidNC-Config/config/config.yaml"}, {"symbol": "mosi_pin", "gpio": "11", "source": "Mini-CNC-FluidNC-Config/config/config.yaml"}, {"symbol": "sck_pin", "gpio": "12", "source": "Mini-CNC-FluidNC-Config/config/config.yaml"}, {"symbol": "pin", "gpio": "18", "source": "Mini-CNC-FluidNC-Config/config/config.yaml"}], "parts": [{"reference": "", "value": "B01_Fixed_hub_and_heel_stops", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "B02_Lower_slide_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "B03_Upper_slide_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "B04_Permanent_slide_key", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "K01_Release_leaf", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "K06_Captive_return_clip", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "K02_Positive_index_pin", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "K03_Pin_guard", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "K04_Factory_M2_pull_head", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "K05_Factory_M1_6_leaf_screw", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1A_Root_lug", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1B_Outer_leg", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1C_Root_cross_pin", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1D_Permanent_pivot", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1W_minus", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1V_minus", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1W_plus", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1V_plus", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1E_Middle_leg", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1F_Inner_leg", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1G_Swaged_shoe", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1H_Sole_pad", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1J0L_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1J0U_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1Q0C_Split_collet", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1Q0N_Captive_clamp_nut", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1J1L_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1J1U_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1Q1C_Split_collet", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1Q1N_Captive_clamp_nut", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L1I_Inner_retract_stop", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2A_Root_lug", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2B_Outer_leg", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2C_Root_cross_pin", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2D_Permanent_pivot", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2W_minus", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2V_minus", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2W_plus", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2V_plus", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2E_Middle_leg", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2F_Inner_leg", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2G_Swaged_shoe", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2H_Sole_pad", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2J0L_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2J0U_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2Q0C_Split_collet", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2Q0N_Captive_clamp_nut", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2J1L_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2J1U_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2Q1C_Split_collet", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2Q1N_Captive_clamp_nut", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L2I_Inner_retract_stop", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3A_Root_lug", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3B_Outer_leg", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3C_Root_cross_pin", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3D_Permanent_pivot", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3W_minus", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3V_minus", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3W_plus", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3V_plus", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3E_Middle_leg", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3F_Inner_leg", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3G_Swaged_shoe", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3H_Sole_pad", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3J0L_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3J0U_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3Q0C_Split_collet", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3Q0N_Captive_clamp_nut", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3J1L_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3J1U_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3Q1C_Split_collet", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3Q1N_Captive_clamp_nut", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "L3I_Inner_retract_stop", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "T01_Weighted_handle", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "M1L_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "M1U_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "M1R_Internal_drag", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "T02_Stainless_stage", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "M2L_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}, {"reference": "", "value": "M2U_guide", "footprint": "", "source": "QALAM-P7-A02-CAD/QALAM_P7_BOM.csv"}], "params": [{"name": "R_CORNER", "value": "13.73", "source": "Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py"}, {"name": "Z_FACE", "value": "5.0", "source": "Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py"}, {"name": "Z_TOP", "value": "29.6", "source": "Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py"}, {"name": "HEX_AF", "value": "5.0", "source": "Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py"}, {"name": "GROOVE", "value": "0.8", "source": "Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py"}, {"name": "DEPTH", "value": "0.6", "source": "Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py"}, {"name": "SMOOTH_BAND", "value": "3.0", "source": "Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py"}, {"name": "TEXTURE_LID_FACE", "value": "True", "source": "Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py"}, {"name": "LID_T", "value": "4.0", "source": "Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py"}, {"name": "TAB_H", "value": "3.0", "source": "Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py"}, {"name": "TAB_W", "value": "1.2", "source": "Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py"}, {"name": "CLEAR", "value": "0.15", "source": "Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py"}, {"name": "BUMP", "value": "0.25", "source": "Parametric-CAD-Scripts/cadquery/hex_textured_enclosure.py"}, {"name": "BASE_DEPTH", "value": "10.0", "source": "Parametric-CAD-Scripts/cadquery/usb_keychain_case.py"}, {"name": "t", "value": "1.6", "source": "Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad"}, {"name": "IW", "value": "35.8", "source": "Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad"}, {"name": "tf", "value": "2.0", "source": "Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad"}, {"name": "lap", "value": "2.0", "source": "Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad"}, {"name": "half", "value": "0.75", "source": "Parametric-CAD-Scripts/openscad/cat_ear_esp32c3_case.scad"}, {"name": "G", "value": "9.80665", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "SS", "value": "7.9", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "PH", "value": "7.8", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "AL", "value": "2.7", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "WHA", "value": "17.5", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "PA", "value": "1.02", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "POM", "value": "1.41", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "EL", "value": "1.15", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "BRASS", "value": "8.5", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "ROOT_R", "value": "12.8", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "LEG_L", "value": "100.0", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "MID_L", "value": "96.0", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "TIP_L", "value": "90.0", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "LEG_OVERLAP", "value": "20.0", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "LEG_OD", "value": "5.5", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "LEG_ID", "value": "4.3", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "MID_OD", "value": "3.8", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "MID_ID", "value": "3.0", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "TIP_OD", "value": "2.4", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "MID_STOW", "value": "15.0", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "TIP_STOW", "value": "21.0", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "FOOT_R", "value": "4.0", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "RELEASE", "value": "2.05", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "HARD_RELEASE", "value": "2.15", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "OVERLAP", "value": "19.9", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "CAP_H", "value": "5.0", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "TARGET_H", "value": "610.0", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "UNLOADED_H", "value": "612.0", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}, {"name": "WALL", "value": "0.5", "source": "QALAM-P7-A02-CAD/QALAM_P7_model.py"}], "structs": [{"name": "ControlPacket", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"name": "TelemetryPacket", "source": "ESP32-DualLink-RC-TX/firmware/esp32_duallink_rc_tx.ino"}, {"name": "ControllerOptions", "source": "PROTEAN-8-Robotics/cell-firmware/core/arm_controller.hpp"}, {"name": "Point", "source": "PROTEAN-8-Robotics/cell-firmware/core/arm_controller.hpp"}, {"name": "JointConfig", "source": "PROTEAN-8-Robotics/cell-firmware/core/config.hpp"}, {"name": "Frame", "source": "PROTEAN-8-Robotics/cell-firmware/core/protocol.hpp"}, {"name": "Bench", "source": "PROTEAN-8-Robotics/cell-firmware/tests/test_cell.cpp"}, {"name": "Cmd", "source": "PROTEAN-8-Robotics/common/joint_can.hpp"}, {"name": "Status", "source": "PROTEAN-8-Robotics/common/joint_can.hpp"}, {"name": "Telem", "source": "PROTEAN-8-Robotics/common/joint_can.hpp"}, {"name": "Button", "source": "PROTEAN-8-Robotics/hardware-tests/encoder_angle_display_v2/Encoder_Angle_Display_v2.ino"}, {"name": "BissResult", "source": "PROTEAN-8-Robotics/joint-firmware/core/biss.hpp"}, {"name": "Settings", "source": "PROTEAN-8-Robotics/joint-firmware/core/drv8353.hpp"}, {"name": "Abc", "source": "PROTEAN-8-Robotics/joint-firmware/core/foc_math.hpp"}, {"name": "AlphaBeta", "source": "PROTEAN-8-Robotics/joint-firmware/core/foc_math.hpp"}, {"name": "AnglePll", "source": "PROTEAN-8-Robotics/joint-firmware/core/foc_math.hpp"}, {"name": "Dq", "source": "PROTEAN-8-Robotics/joint-firmware/core/foc_math.hpp"}, {"name": "Pi", "source": "PROTEAN-8-Robotics/joint-firmware/core/foc_math.hpp"}, {"name": "AdcFrame", "source": "PROTEAN-8-Robotics/joint-firmware/core/joint_drive.hpp"}, {"name": "PwmCmd", "source": "PROTEAN-8-Robotics/joint-firmware/core/joint_drive.hpp"}, {"name": "AxisData", "source": "PROTEAN-8-Robotics/joint-firmware/core/params.cpp"}, {"name": "FamilyData", "source": "PROTEAN-8-Robotics/joint-firmware/core/params.cpp"}, {"name": "Params", "source": "PROTEAN-8-Robotics/joint-firmware/core/params.hpp"}, {"name": "StoredParams", "source": "PROTEAN-8-Robotics/joint-firmware/core/params.hpp"}, {"name": "Bus", "source": "PROTEAN-8-Robotics/sim/joint_plant.hpp"}, {"name": "PlantConfig", "source": "PROTEAN-8-Robotics/sim/joint_plant.hpp"}, {"name": "JointRig", "source": "PROTEAN-8-Robotics/sim/joint_rig.hpp"}, {"name": "Program", "source": "PROTEAN-8-Robotics/sim/sim_host.hpp"}, {"name": "Frame", "source": "PROTEAN-8-Robotics/sim/workcell.hpp"}, {"name": "Axis", "source": "PROTEAN-8-Robotics/sim/workcell_model.hpp"}, {"name": "Body", "source": "PROTEAN-8-Robotics/sim/workcell_model.hpp"}, {"name": "V3", "source": "PROTEAN-8-Robotics/sim/workcell_model.hpp"}, {"name": "ADC_HandleTypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"name": "ADC_TypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"name": "FDCAN_FilterTypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"name": "FDCAN_HandleTypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"name": "FDCAN_RxHeaderTypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"name": "FDCAN_TxHeaderTypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"name": "FLASH_EraseInitTypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"name": "FLASH_TypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"name": "GPIO_TypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"name": "IWDG_HandleTypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"name": "SPI_HandleTypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"name": "TIM_Base_InitTypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"name": "TIM_HandleTypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"name": "TIM_TypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"name": "UART_HandleTypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}, {"name": "USART_TypeDef", "source": "PROTEAN-8-Robotics/tools/hal_stub/main.h"}], "conflicts": []};</script>
 <script>
-const G = window.__HWKG__;
-const S = G.stats || {};
-document.getElementById("stats").innerHTML = [
-  ["Nodes", S.nodes, ""], ["Edges", S.edges, ""], ["GPIO Pins", S.pins, ""],
-  ["Structs", S.structs, ""], ["BOM Parts", S.parts, ""], ["CAD Params", S.params, ""],
-  ["Conflicts", S.conflicts, S.conflicts ? "bad" : "ok"]
-].map(([k,v,c])=>`<div class="card ${c}"><b>${v||0}</b><span>${k}</span></div>`).join("");
+(() => {
+  const G = window.__HWKG__ || { nodes: [], edges: [], stats: {} };
+  const S = G.stats || {};
+  const COLORS = {
+    firmware: "#38bdf8",
+    config: "#2dd4bf",
+    gpio: "#4ade80",
+    struct: "#a78bfa",
+    library: "#94a3b8",
+    can_id: "#fbbf24",
+    bom: "#fb7185",
+    part: "#fda4af",
+    cad: "#60a5fa",
+    param: "#93c5fd",
+  };
+  const HUBS = new Set(["firmware", "config", "bom", "cad"]);
 
-function esc(s){ return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function drawTable(){
-  const q = document.getElementById("q").value.trim().toLowerCase();
-  const list = (G.nodes||[]).filter(n=>!q || `${n.kind} ${n.label} ${n.id}`.toLowerCase().includes(q)).slice(0,120);
-  document.getElementById("rows").innerHTML = list.map(n=>`<tr>
-    <td><span class="tag">${esc(n.kind)}</span></td>
-    <td><strong>${esc(n.label)}</strong></td>
-    <td style="color:#94a3b8">${esc(n.footprint || n.id.split(":").slice(1).join(":"))}</td>
-  </tr>`).join("");
-}
-document.getElementById("q").addEventListener("input", drawTable);
-drawTable();
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => (
+    {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]
+  ));
 
-// Clean radial layout on HTML5 Canvas
-const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
-const nodes = (G.nodes||[]).slice(0, 90);
-const pos = {};
-const colors = { firmware:"#38bdf8", config:"#2dd4bf", gpio:"#4ade80", struct:"#a78bfa", library:"#64748b", can_id:"#fbbf24", bom:"#fb7185", part:"#fda4af", cad:"#60a5fa", param:"#93c5fd" };
-const files = nodes.filter(n=>["firmware","config","bom","cad"].includes(n.kind));
-const leaves = nodes.filter(n=>!["firmware","config","bom","cad"].includes(n.kind));
-const cx = cv.width/2, cy = cv.height/2;
-files.forEach((n,i)=>{ const a=-Math.PI/2+i*2*Math.PI/Math.max(files.length,1); pos[n.id]=[cx+Math.cos(a)*118, cy+Math.sin(a)*118]; });
-leaves.forEach((n,i)=>{ const a=-Math.PI/2+i*2*Math.PI/Math.max(leaves.length,1); pos[n.id]=[cx+Math.cos(a)*245, cy+Math.sin(a)*220]; });
-ctx.strokeStyle = "rgba(56,189,248,0.18)";
-(G.edges||[]).forEach(e=>{ const a=pos[e.source], b=pos[e.target]; if(a&&b){ ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); } });
-nodes.forEach(n=>{
-  const p = pos[n.id]; if(!p) return;
-  const isFile = ["firmware","config","bom","cad"].includes(n.kind);
-  ctx.fillStyle = colors[n.kind] || "#cbd5e1";
-  ctx.beginPath(); ctx.arc(p[0],p[1], isFile?7:3.5, 0, Math.PI*2); ctx.fill();
-  if(isFile){
-    const ang = Math.atan2(p[1]-cy, p[0]-cx);
-    ctx.fillStyle="#e2e8f0"; ctx.font="600 10.5px system-ui";
-    ctx.textAlign = Math.cos(ang) >= 0 ? "left" : "right";
-    const lbl = n.label.split("/").pop().replace(/\.(ino|cpp|hpp|yaml|csv|py|scad)$/i,"").slice(0,18);
-    ctx.fillText(lbl, p[0]+Math.cos(ang)*11, p[1]+Math.sin(ang)*11+3);
+  document.getElementById("stats").innerHTML = [
+    ["Nodes", S.nodes, ""], ["Edges", S.edges, ""], ["GPIO Pins", S.pins, ""],
+    ["Structs", S.structs, ""], ["BOM Parts", S.parts, ""], ["CAD Params", S.params, ""],
+    ["Conflicts", S.conflicts, S.conflicts ? "bad" : "ok"],
+  ].map(([k,v,c]) => `<div class="card ${c}"><b>${v ?? 0}</b><span>${k}</span></div>`).join("");
+
+  // Build deterministic node/edge graph
+  const rawNodes = Array.isArray(G.nodes) ? G.nodes : [];
+  const rawEdges = Array.isArray(G.edges) ? G.edges : [];
+  const nodes = rawNodes.map((n, i) => ({
+    ...n,
+    idx: i,
+    isHub: HUBS.has(n.kind),
+    color: COLORS[n.kind] || "#cbd5e1",
+    x: 0, y: 0, vx: 0, vy: 0,
+    deg: 0,
+    short: String(n.label || "").split("/").pop().replace(/\.(ino|cpp|hpp|h|c|yaml|csv|py|scad)$/i, "").slice(0, 22),
+  }));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const edges = [];
+  const adj = new Map(nodes.map((n) => [n.id, new Set()]));
+  for (const e of rawEdges) {
+    const a = byId.get(e.source), b = byId.get(e.target);
+    if (!a || !b || a === b) continue;
+    edges.push({ a, b, rel: e.rel || e.kind || "link" });
+    a.deg++; b.deg++;
+    adj.get(a.id).add(b);
+    adj.get(b.id).add(a);
   }
-});
+
+  // Deterministic ring seeding around hubs (fast convergence, zero flicker)
+  const hubs = nodes.filter((n) => n.isHub);
+  hubs.forEach((h, i) => {
+    const ang = -Math.PI / 2 + (i * 2 * Math.PI) / Math.max(hubs.length, 1);
+    const rad = Math.max(180, Math.min(310, hubs.length * 24));
+    h.x = Math.cos(ang) * rad;
+    h.y = Math.sin(ang) * rad * 0.72;
+  });
+  nodes.forEach((n, i) => {
+    if (n.isHub) return;
+    const nbrs = [...(adj.get(n.id) || [])];
+    const hub = nbrs.find((m) => m.isHub) || nbrs[0];
+    const ang = ((i * 2.399963) % (Math.PI * 2));
+    if (hub) {
+      n.x = hub.x + Math.cos(ang) * (58 + (i % 5) * 14);
+      n.y = hub.y + Math.sin(ang) * (58 + (i % 5) * 14);
+    } else {
+      n.x = Math.cos(ang) * 260;
+      n.y = Math.sin(ang) * 180;
+    }
+  });
+
+  // State & filters (declared before physics warm-up)
+  let activeKind = "all";
+  let query = "";
+  let hovered = null;
+  let selected = null;
+  let dragged = null;
+  let panning = false;
+  let dragStart = null;
+  let cam = { x: 0, y: 0, k: 1 };
+
+  // Fast physics warm-up (O(N^2) fine for N <= 600)
+  function stepPhysics(alpha) {
+    const n = nodes.length;
+    const rep = n > 200 ? 1150 : 1900;
+    for (let i = 0; i < n; i++) {
+      const a = nodes[i];
+      for (let j = i + 1; j < n; j++) {
+        const b = nodes[j];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        let d2 = dx * dx + dy * dy + 25;
+        if (d2 > 140000) continue;
+        const mult = (a.isHub && b.isHub) ? 3.2 : (a.isHub || b.isHub) ? 1.4 : 0.85;
+        const f = (rep * mult * alpha) / d2;
+        const fx = dx * f, fy = dy * f;
+        a.vx -= fx; a.vy -= fy;
+        b.vx += fx; b.vy += fy;
+      }
+    }
+    for (const e of edges) {
+      const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const target = (e.a.isHub && e.b.isHub) ? 150 : 62;
+      const k = 0.045 * alpha;
+      const f = (dist - target) * k;
+      const fx = (dx / dist) * f, fy = (dy / dist) * f;
+      e.a.vx += fx; e.a.vy += fy;
+      e.b.vx -= fx; e.b.vy -= fy;
+    }
+    for (const nd of nodes) {
+      nd.vx -= nd.x * 0.008 * alpha;
+      nd.vy -= nd.y * 0.011 * alpha;
+      if (nd === dragged) continue;
+      nd.vx *= 0.80; nd.vy *= 0.80;
+      nd.x += nd.vx; nd.y += nd.vy;
+    }
+  }
+  for (let s = 0; s < 140; s++) stepPhysics(1.0 - s / 160);
+
+  const kindCounts = {};
+  for (const n of nodes) kindCounts[n.kind] = (kindCounts[n.kind] || 0) + 1;
+  const filterOrder = ["all", ...Object.keys(kindCounts).sort((a,b) => kindCounts[b] - kindCounts[a])];
+  const filtersEl = document.getElementById("filters");
+  function renderFilters() {
+    filtersEl.innerHTML = filterOrder.map((k) => {
+      const cnt = k === "all" ? nodes.length : kindCounts[k];
+      const dot = k === "all" ? "" : `<span class="dot" style="background:${COLORS[k] || '#cbd5e1'}"></span>`;
+      const cls = k === activeKind ? "pill active" : "pill";
+      return `<button class="${cls}" data-kind="${esc(k)}" type="button">${dot}${esc(k === "all" ? "All" : k)} <span style="opacity:.65">${cnt}</span></button>`;
+    }).join("");
+  }
+  filtersEl.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-kind]");
+    if (!btn) return;
+    activeKind = btn.dataset.kind;
+    renderFilters();
+    drawTable();
+  });
+  renderFilters();
+
+  const matches = (n) => {
+    if (activeKind !== "all" && n.kind !== activeKind) return false;
+    if (!query) return true;
+    return `${n.kind} ${n.label} ${n.id} ${n.footprint || ""}`.toLowerCase().includes(query);
+  };
+
+  // Canvas setup
+  const wrap = document.getElementById("wrap");
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+  const tip = document.getElementById("tip");
+  let W = 900, H = 520, dpr = 1;
+
+  function fitView() {
+    if (!nodes.length) return;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const n of nodes) {
+      if (n.x < x0) x0 = n.x; if (n.x > x1) x1 = n.x;
+      if (n.y < y0) y0 = n.y; if (n.y > y1) y1 = n.y;
+    }
+    const bw = Math.max(120, x1 - x0 + 120), bh = Math.max(120, y1 - y0 + 120);
+    cam.k = Math.max(0.28, Math.min(2.2, Math.min(W / bw, H / bh) * 0.92));
+    cam.x = -(x0 + x1) / 2;
+    cam.y = -(y0 + y1) / 2;
+  }
+
+  function resize() {
+    const r = wrap.getBoundingClientRect();
+    W = Math.max(300, r.width);
+    H = Math.max(300, r.height);
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    fitView();
+  }
+  resize();
+  new ResizeObserver(resize).observe(wrap);
+
+  const worldToScreen = (x, y) => [W / 2 + (x + cam.x) * cam.k, H / 2 + (y + cam.y) * cam.k];
+  const screenToWorld = (sx, sy) => [(sx - W / 2) / cam.k - cam.x, (sy - H / 2) / cam.k - cam.y];
+  const radiusOf = (n) => n.isHub ? Math.max(9.5, Math.min(18, 7 + Math.sqrt(n.deg) * 1.9)) : Math.max(3.6, Math.min(7.5, 3.2 + Math.sqrt(n.deg) * 0.8));
+
+  function pickNode(sx, sy) {
+    const [wx, wy] = screenToWorld(sx, sy);
+    let best = null, bestD = Infinity;
+    for (const n of nodes) {
+      const hit = radiusOf(n) + 7 / cam.k;
+      const d = Math.hypot(n.x - wx, n.y - wy);
+      if (d <= hit && d < bestD) { best = n; bestD = d; }
+    }
+    return best;
+  }
+
+  function selectNode(n, center = false) {
+    selected = n;
+    const insp = document.getElementById("insp");
+    if (!n) {
+      insp.classList.remove("show");
+      drawTable();
+      return;
+    }
+    const nbrs = [...(adj.get(n.id) || [])].sort((a,b) => (b.isHub - a.isHub) || a.label.localeCompare(b.label));
+    document.getElementById("inspTitle").textContent = n.label;
+    document.getElementById("inspMeta").textContent = `${n.kind.toUpperCase()} · ${n.footprint || n.id}`;
+    document.getElementById("inspCount").textContent = String(nbrs.length);
+    document.getElementById("inspList").innerHTML = nbrs.slice(0, 24).map((m) =>
+      `<li data-id="${esc(m.id)}"><span class="dot" style="background:${m.color};margin-right:6px;"></span>${esc(m.short || m.label)} <span style="opacity:.55">(${esc(m.kind)})</span></li>`
+    ).join("");
+    insp.classList.add("show");
+    if (center) {
+      cam.x = -n.x;
+      cam.y = -n.y;
+      cam.k = Math.max(cam.k, 1.35);
+    }
+    drawTable();
+  }
+  document.getElementById("inspClose").addEventListener("click", () => selectNode(null));
+  document.getElementById("inspList").addEventListener("click", (ev) => {
+    const li = ev.target.closest("li[data-id]");
+    if (li && byId.has(li.dataset.id)) selectNode(byId.get(li.dataset.id), true);
+  });
+  document.getElementById("fitBtn").addEventListener("click", () => {
+    selectNode(null);
+    activeKind = "all";
+    query = "";
+    document.getElementById("q").value = "";
+    renderFilters();
+    fitView();
+    drawTable();
+  });
+
+  function drawTable() {
+    const matched = nodes.filter(matches);
+    const list = matched.slice(0, 120);
+    document.getElementById("tblMeta").textContent = `${list.length} / ${matched.length} matched (${nodes.length} total)`;
+    document.getElementById("rows").innerHTML = list.map((n) => {
+      const cls = selected && selected.id === n.id ? ' class="selected"' : "";
+      return `<tr data-id="${esc(n.id)}"${cls}>
+        <td><span class="tag"><span class="dot" style="background:${n.color}"></span>${esc(n.kind)}</span></td>
+        <td><strong>${esc(n.label)}</strong></td>
+        <td style="color:#94a3b8">${esc(n.footprint || n.id.split(":").slice(1).join(":"))}</td>
+      </tr>`;
+    }).join("");
+  }
+  document.getElementById("rows").addEventListener("click", (ev) => {
+    const tr = ev.target.closest("tr[data-id]");
+    if (tr && byId.has(tr.dataset.id)) {
+      selectNode(byId.get(tr.dataset.id), true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  });
+  document.getElementById("q").addEventListener("input", (ev) => {
+    query = ev.target.value.trim().toLowerCase();
+    drawTable();
+  });
+  drawTable();
+
+  // Pointer interactions
+  cv.addEventListener("pointerdown", (ev) => {
+    const r = cv.getBoundingClientRect();
+    const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
+    const hit = pickNode(sx, sy);
+    dragStart = { sx, sy, cx: cam.x, cy: cam.y, moved: false };
+    if (hit) {
+      dragged = hit;
+    } else {
+      panning = true;
+    }
+    cv.setPointerCapture(ev.pointerId);
+  });
+  cv.addEventListener("pointermove", (ev) => {
+    const r = cv.getBoundingClientRect();
+    const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
+    if (dragged) {
+      const [wx, wy] = screenToWorld(sx, sy);
+      dragged.x = wx; dragged.y = wy; dragged.vx = 0; dragged.vy = 0;
+      dragStart.moved = true;
+      tip.style.display = "none";
+      return;
+    }
+    if (panning && dragStart) {
+      const dx = sx - dragStart.sx, dy = sy - dragStart.sy;
+      if (Math.hypot(dx, dy) > 3) dragStart.moved = true;
+      cam.x = dragStart.cx + dx / cam.k;
+      cam.y = dragStart.cy + dy / cam.k;
+      return;
+    }
+    const hit = pickNode(sx, sy);
+    hovered = hit;
+    if (hit) {
+      cv.style.cursor = "pointer";
+      tip.innerHTML = `<span class="dot" style="background:${hit.color};margin-right:6px;"></span><b>${esc(hit.label)}</b> <span style="opacity:.7">· ${esc(hit.kind)} (${hit.deg} links)</span>`;
+      tip.style.left = `${Math.min(sx + 14, W - 260)}px`;
+      tip.style.top = `${Math.max(10, sy - 30)}px`;
+      tip.style.display = "block";
+    } else {
+      cv.style.cursor = "grab";
+      tip.style.display = "none";
+    }
+  });
+  cv.addEventListener("pointerup", (ev) => {
+    if (dragStart && !dragStart.moved) {
+      const r = cv.getBoundingClientRect();
+      selectNode(pickNode(ev.clientX - r.left, ev.clientY - r.top), false);
+    }
+    dragged = null; panning = false; dragStart = null;
+  });
+  cv.addEventListener("pointerleave", () => { hovered = null; tip.style.display = "none"; });
+  cv.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    const factor = ev.deltaY < 0 ? 1.12 : 0.89;
+    cam.k = Math.max(0.28, Math.min(3.4, cam.k * factor));
+  }, { passive: false });
+
+  // Expose light hook for automated testing/demos
+  window.__HWKG_UI__ = {
+    setFilter(kind) { activeKind = kind; renderFilters(); drawTable(); },
+    setSearch(txt) { query = String(txt || "").trim().toLowerCase(); document.getElementById("q").value = txt; drawTable(); },
+    selectFirstHub() { if (hubs.length) selectNode(hubs[0], false); },
+    selectByKind(kind) { const f = nodes.find((n) => n.kind === kind); if (f) selectNode(f, true); },
+    resetView() { fitView(); selectNode(null); },
+    stats() { return { nodes: nodes.length, edges: edges.length, hubs: hubs.length }; },
+  };
+
+  // Smooth render loop with faint ambient breathing on hub rings
+  let t0 = performance.now();
+  function render(now) {
+    const t = (now - t0) * 0.001;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    // Subtle blueprint dot grid
+    const step = 44 * Math.max(0.6, Math.min(1.5, cam.k));
+    const ox = ((W / 2 + cam.x * cam.k) % step + step) % step;
+    const oy = ((H / 2 + cam.y * cam.k) % step + step) % step;
+    ctx.fillStyle = "rgba(56,189,248,0.08)";
+    for (let x = ox; x < W; x += step) {
+      for (let y = oy; y < H; y += step) {
+        ctx.fillRect(x, y, 1.4, 1.4);
+      }
+    }
+
+    const focus = hovered || selected;
+    const focusSet = focus ? adj.get(focus.id) : null;
+    const hasFilter = activeKind !== "all" || !!query;
+
+    // Edges
+    for (const e of edges) {
+      const [ax, ay] = worldToScreen(e.a.x, e.a.y);
+      const [bx, by] = worldToScreen(e.b.x, e.b.y);
+      const touchFocus = focus && (e.a === focus || e.b === focus);
+      const matchBoth = !hasFilter || (matches(e.a) && matches(e.b));
+      ctx.beginPath();
+      ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
+      if (touchFocus) {
+        ctx.strokeStyle = "rgba(56,189,248,0.88)";
+        ctx.lineWidth = 1.9;
+      } else if (focus) {
+        ctx.strokeStyle = "rgba(56,189,248,0.045)";
+        ctx.lineWidth = 0.8;
+      } else if (hasFilter) {
+        ctx.strokeStyle = matchBoth ? "rgba(56,189,248,0.36)" : "rgba(100,116,139,0.05)";
+        ctx.lineWidth = matchBoth ? 1.25 : 0.7;
+      } else {
+        ctx.strokeStyle = (e.a.isHub && e.b.isHub) ? "rgba(56,189,248,0.30)" : "rgba(56,189,248,0.16)";
+        ctx.lineWidth = (e.a.isHub && e.b.isHub) ? 1.4 : 0.9;
+      }
+      ctx.stroke();
+    }
+
+    // Nodes
+    for (const n of nodes) {
+      const [sx, sy] = worldToScreen(n.x, n.y);
+      if (sx < -40 || sx > W + 40 || sy < -40 || sy > H + 40) continue;
+      const r = radiusOf(n) * Math.max(0.75, Math.min(1.3, cam.k));
+      const inFocus = !focus || n === focus || focusSet.has(n);
+      const matched = matches(n);
+      const alpha = focus ? (inFocus ? 1 : 0.14) : (hasFilter ? (matched ? 1 : 0.12) : 0.95);
+
+      ctx.globalAlpha = alpha;
+      if (n.isHub || n === focus || (hasFilter && matched)) {
+        const glowR = r + (n === focus ? 9 + Math.sin(t * 4) * 2 : 5);
+        ctx.fillStyle = n.color;
+        ctx.globalAlpha = alpha * (n === focus ? 0.28 : 0.13);
+        ctx.beginPath(); ctx.arc(sx, sy, glowR, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = alpha;
+      }
+      ctx.fillStyle = n.color;
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+      if (n.isHub || n === selected || n === hovered) {
+        ctx.strokeStyle = n === selected ? "#ffffff" : "#040a14";
+        ctx.lineWidth = n === selected ? 2.2 : 1.3;
+        ctx.stroke();
+      }
+      if (n.isHub || n === focus || (cam.k > 1.35 && matched)) {
+        ctx.font = n.isHub ? "700 11.5px system-ui,Segoe UI,sans-serif" : "600 10.5px system-ui,Segoe UI,sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#f1f5f9";
+        ctx.fillText(n.short, sx, sy - r - 5);
+      }
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(render);
+  }
+  requestAnimationFrame(render);
+})();
 </script></body></html>
