@@ -12,6 +12,14 @@
 
 **Live Interactive Portfolio Scan:** https://m-zeeshanbaitussalam.github.io/Hardware-Knowledge-Graph-MCP/
 
+<p align="center">
+  <a href="https://m-zeeshanbaitussalam.github.io/Hardware-Knowledge-Graph-MCP/">
+    <img src="assets/demo_graph.gif" alt="Hardware-Knowledge-Graph-MCP live interactive scan demo" width="92%" />
+  </a>
+  <br />
+  <sub>Real 6-repo dogfood scan — live search across 267 nodes, 290 edges, 41 GPIOs, 80 BOM parts &amp; 0 conflicts.</sub>
+</p>
+
 ---
 
 ## Why This Exists
